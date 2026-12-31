@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Hisab — Split Group Expenses Easily</title>
+  <meta name="description" content="Minimal group expense splitter in USD with Phone + PIN sign-in, phone number search, and live multi-phone sync." />
+  <meta name="theme-color" content="#263849" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23d94814'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='white'>$</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ===================================================================== -->
+  <!-- AUTH VIEW: Sign In / Create Account with Phone Number & PIN           -->
+  <!-- ===================================================================== -->
+  <main id="auth-view" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="1" x2="12" y2="23"></line>
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+          </svg>
+        </div>
+        <h1>Hisab</h1>
+        <p>Split bills, not friendships — simple, fast, in USD.</p>
+      </div>
+
+      <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+        <button type="button" id="tab-signin" class="auth-tab active" role="tab" aria-selected="true">Sign In</button>
+        <button type="button" id="tab-signup" class="auth-tab" role="tab" aria-selected="false">Create Account</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="on">
+        <div id="signup-name-field" class="field hidden">
+          <label for="auth-name">Your Name</label>
+          <input type="text" id="auth-name" maxlength="60" placeholder="e.g. Alex" autocomplete="name" />
+        </div>
+
+        <div class="field">
+          <label for="auth-phone">Phone Number</label>
+          <input type="tel" id="auth-phone" maxlength="22" placeholder="e.g. 555-0101 or (415) 555-0199" autocomplete="tel" required />
+        </div>
+
+        <div class="field">
+          <label for="auth-pin">Casual PIN (4–6 digits)</label>
+          <input type="password" id="auth-pin" inputmode="numeric" pattern="\d{4,6}" maxlength="6" placeholder="e.g. 1234" autocomplete="off" aria-describedby="pin-disclaimer" required />
+          <p id="pin-disclaimer" class="pin-disclaimer">
+            <strong>Disclaimer:</strong> Do <strong>not</strong> enter a bank, phone, or secret PIN. Pick a simple, non-secret PIN just for splitting bills here (e.g. <code>1234</code> or <code>2468</code>).
+          </p>
+        </div>
+
+        <p id="auth-error" class="form-error hidden" role="alert"></p>
+
+        <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+
+      <div id="demo-accounts-box" class="demo-accounts">
+        <span class="demo-label">Or try instant demo account (PIN: <code>1234</code>):</span>
+        <div id="demo-user-pills" class="demo-pills"></div>
+      </div>
+
+      <div class="auth-sync-footer">
+        <button type="button" id="btn-auth-cloud" class="auth-sync-btn">
+          <span id="auth-sync-dot" class="sync-dot"></span>
+          <span id="auth-sync-label">Offline Mode · Connect Cloud Sync</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- APP SHELL: Navigation Drawer + Header Tabs (Overview / Expenses) + FAB -->
+  <!-- ===================================================================== -->
+  <div id="app-view" class="app-shell hidden">
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+    <!-- Left Navigation Drawer -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigation">
+      <div class="sidebar-user">
+        <div id="me-avatar" class="avatar">A</div>
+        <div class="sidebar-user-info">
+          <div id="me-name" class="sidebar-user-name">Alex</div>
+          <div id="me-phone" class="sidebar-user-phone">555-0101</div>
+        </div>
+        <button type="button" id="btn-signout" class="icon-btn subtle" title="Sign Out" aria-label="Sign Out">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="sidebar-section-header">
+        <span>GROUPS</span>
+        <div class="sidebar-actions">
+          <button type="button" id="btn-join-group" class="text-btn">Join Code</button>
+          <button type="button" id="btn-new-group" class="text-btn accent">+ New</button>
+        </div>
+      </div>
+
+      <nav id="group-list" class="group-list" aria-label="Your Groups"></nav>
+
+      <div class="sidebar-footer">
+        <button type="button" id="btn-find-user" class="sidebar-footer-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          Search People by Phone
+        </button>
+        <button type="button" id="btn-cloud-settings" class="sidebar-footer-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+          </svg>
+          <span id="cloud-status-label">Cloud Sync (Optional)</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-area">
+      <!-- Slate-Blue Top App Bar -->
+      <header class="topbar">
+        <div class="topbar-row">
+          <button type="button" id="btn-menu" class="icon-btn mobile-only" aria-label="Open Groups Menu" aria-expanded="false" aria-controls="sidebar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+
+          <div class="topbar-title-wrap">
+            <h2 id="active-group-name" class="topbar-title">Select a Group</h2>
+            <button type="button" id="active-group-code" class="code-pill hidden" title="Click to copy group code"></button>
+          </div>
+
+          <div id="topbar-actions" class="topbar-actions">
+            <button type="button" id="btn-sync-now" class="icon-btn hidden" title="Sync Now" aria-label="Sync Now">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <polyline points="1 20 1 14 7 14"></polyline>
+                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+              </svg>
+            </button>
+            <button type="button" id="btn-add-person-top" class="icon-btn" title="Add Person by Phone" aria-label="Add Person">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="8.5" cy="7" r="4"></circle>
+                <line x1="20" y1="8" x2="20" y2="14"></line>
+                <line x1="23" y1="11" x2="17" y2="11"></line>
+              </svg>
+            </button>
+            <div class="overflow-wrap">
+              <button type="button" id="btn-group-menu" class="icon-btn" title="Group Options" aria-label="Group Options" aria-haspopup="menu" aria-expanded="false" aria-controls="group-overflow-menu">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                  <circle cx="12" cy="5" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="12" cy="19" r="2"></circle>
+                </svg>
+              </button>
+              <div id="group-overflow-menu" class="overflow-menu hidden" role="menu" aria-labelledby="btn-group-menu">
+                <button type="button" id="menu-total-spend" class="overflow-item" role="menuitem">📊 Total Expenditure</button>
+                <button type="button" id="menu-export-summary" class="overflow-item" role="menuitem">📄 Summary &amp; Export (PDF / CSV)</button>
+                <button type="button" id="menu-rename-group" class="overflow-item" role="menuitem">✏️ Change Group Name</button>
+                <button type="button" id="menu-leave-group" class="overflow-item" role="menuitem">🚪 Leave Group</button>
+                <button type="button" id="menu-delete-group" class="overflow-item danger" role="menuitem">🗑️ Delete Group</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Group Tabs: OVERVIEW & EXPENSES -->
+        <div id="group-tabs" class="view-tabs" role="tablist" aria-label="Group views">
+          <button type="button" id="tab-overview" data-tab="overview" class="view-tab active" role="tab" aria-selected="true" aria-controls="panel-overview">OVERVIEW</button>
+          <button type="button" id="tab-expenses" data-tab="expenses" class="view-tab" role="tab" aria-selected="false" aria-controls="panel-expenses">EXPENSES</button>
+        </div>
+      </header>
+
+      <!-- Empty Group State -->
+      <section id="no-group-state" class="empty-screen hidden">
+        <div class="empty-box">
+          <h3>Let's go!</h3>
+          <p>Create a group, add your friends by phone number, and start splitting expenses.</p>
+          <div class="empty-actions">
+            <button type="button" id="btn-empty-create" class="btn btn-primary">+ New Group</button>
+            <button type="button" id="btn-empty-join" class="btn btn-outline">Join with Code</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: OVERVIEW (Bidirectional Balances + Settle Up) -->
+      <section id="panel-overview" class="tab-panel" role="tabpanel" aria-labelledby="tab-overview">
+        <div class="content-container">
+          <!-- KPI Strip -->
+          <div class="kpi-strip">
+            <button type="button" id="btn-kpi-spend" class="kpi-item clickable" title="View Total Expenditure Chart">
+              <span class="kpi-label">Total Expenditure ↗</span>
+              <strong id="kpi-total-spend" class="kpi-value">$0.00</strong>
+            </button>
+            <div class="kpi-divider"></div>
+            <div class="kpi-item">
+              <span class="kpi-label">People</span>
+              <strong id="kpi-member-count" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-divider"></div>
+            <div class="kpi-item">
+              <span class="kpi-label">Your Balance</span>
+              <strong id="kpi-my-balance" class="kpi-value">$0.00</strong>
+            </div>
+          </div>
+
+          <!-- Member Balance Bars -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Balances</h3>
+                <p class="card-subtitle">Tap any person for details, rename, or individual stats</p>
+              </div>
+              <button type="button" id="btn-inline-add-person" class="link-btn">+ Add Person</button>
+            </div>
+            <div id="balances-list" class="balances-list"></div>
+          </div>
+
+          <!-- Settle Up / Minimum Overall Transfers -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Settle Up — Suggested Payments</h3>
+                <p class="card-subtitle">Minimum transfers needed so everyone is at $0.00</p>
+              </div>
+              <div class="card-header-links">
+                <button type="button" id="btn-open-summary" class="link-btn">Export PDF/CSV</button>
+                <button type="button" id="btn-share-transfers" class="link-btn">Copy</button>
+              </div>
+            </div>
+            <div id="transfers-list" class="transfers-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: EXPENSES (Search/Filter + Date-grouped list) -->
+      <section id="panel-expenses" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-expenses">
+        <div class="content-container">
+          <div id="expenses-filter-bar" class="expenses-filter-bar hidden">
+            <input type="search" id="expense-search-input" placeholder="Search expenses or people..." aria-label="Search expenses" />
+            <select id="expense-category-filter" aria-label="Filter by category">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+          <div id="expenses-list" class="expenses-feed"></div>
+        </div>
+      </section>
+
+      <!-- Floating Orange Speed-Dial Action Button -->
+      <div id="fab-container" class="fab-container">
+        <div id="fab-menu" class="fab-menu hidden">
+          <button type="button" id="fab-add-person" class="fab-item">
+            <span class="fab-item-label">New Person</span>
+            <span class="fab-mini person" aria-hidden="true">+👤</span>
+          </button>
+          <button type="button" id="fab-add-payment" class="fab-item">
+            <span class="fab-item-label">New Payment</span>
+            <span class="fab-mini payment" aria-hidden="true">⇄</span>
+          </button>
+          <button type="button" id="fab-add-expense" class="fab-item">
+            <span class="fab-item-label">New Expense</span>
+            <span class="fab-mini expense" aria-hidden="true">$</span>
+          </button>
+        </div>
+        <button type="button" id="fab-main" class="fab-main" aria-label="Add Expense, Payment, or Person" aria-expanded="false" aria-controls="fab-menu">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: Add / Edit Expense                                           -->
+  <!-- ===================================================================== -->
+  <div id="modal-expense" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-expense-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-expense-title">New Expense</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+
+      <form id="form-expense" class="modal-body">
+        <input type="hidden" id="exp-edit-id" />
+
+        <div class="field-row">
+          <div class="field flex-2">
+            <label for="exp-title">Title (optional)</label>
+            <input type="text" id="exp-title" maxlength="120" placeholder="e.g. Pizza, Uber (or leave blank for category)" />
+          </div>
+          <div class="field flex-1">
+            <label for="exp-amount">Amount ($ USD)</label>
+            <input type="number" id="exp-amount" step="0.01" min="0.01" max="9999999.99" placeholder="0.00" required />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field flex-2">
+            <div class="label-inline">
+              <label for="exp-category">Category</label>
+              <button type="button" id="btn-add-custom-cat" class="link-btn sm">+ Add Category</button>
+            </div>
+            <select id="exp-category"></select>
+          </div>
+          <div class="field flex-1">
+            <label for="exp-date">Date</label>
+            <input type="date" id="exp-date" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="exp-paid-by">By (Who paid)</label>
+          <select id="exp-paid-by"></select>
+        </div>
+
+        <!-- Optional Multi-Payer Breakdown -->
+        <div id="multi-payer-box" class="sub-box hidden">
+          <div class="sub-box-header">
+            <span>Enter how much each person paid:</span>
+            <span id="multi-payer-total" class="sub-box-status">$0.00</span>
+          </div>
+          <div id="multi-payer-rows" class="split-rows"></div>
+        </div>
+
+        <div class="field">
+          <div class="split-header-row">
+            <span class="field-label">For (Split between)</span>
+            <div class="split-mode-pills" role="tablist" aria-label="Split mode">
+              <button type="button" data-split-mode="equal" class="mode-pill active" role="tab" aria-selected="true">Equally</button>
+              <button type="button" data-split-mode="shares" class="mode-pill" role="tab" aria-selected="false">Shares</button>
+              <button type="button" data-split-mode="exact" class="mode-pill" role="tab" aria-selected="false">Exact $</button>
+              <button type="button" data-split-mode="percent" class="mode-pill" role="tab" aria-selected="false">%</button>
+            </div>
+          </div>
+          <div id="exp-split-rows" class="split-rows"></div>
+          <div id="exp-split-hint" class="split-hint"></div>
+        </div>
+
+        <div class="field">
+          <label for="exp-notes">Notes (optional)</label>
+          <input type="text" id="exp-notes" maxlength="200" placeholder="e.g. Receipt details or memo" />
+        </div>
+
+        <p id="exp-audit-meta" class="helper-note hidden"></p>
+        <p id="exp-error" class="form-error hidden" role="alert"></p>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-delete-expense" class="btn btn-danger-outline hidden">Delete</button>
+          <div class="spacer"></div>
+          <button type="button" data-close-modal class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: Record Payment / Settle Transfer                             -->
+  <!-- ===================================================================== -->
+  <div id="modal-payment" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-payment-title">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h3 id="modal-payment-title">New Payment</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+      <form id="form-payment" class="modal-body">
+        <input type="hidden" id="pay-edit-id" />
+        <div class="field-row">
+          <div class="field">
+            <label for="pay-from">From (Who paid)</label>
+            <select id="pay-from"></select>
+          </div>
+          <div class="field">
+            <label for="pay-to">To (Recipient)</label>
+            <select id="pay-to"></select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="pay-amount">Amount ($ USD)</label>
+            <input type="number" id="pay-amount" step="0.01" min="0.01" max="9999999.99" placeholder="0.00" required />
+          </div>
+          <div class="field">
+            <label for="pay-date">Date</label>
+            <input type="date" id="pay-date" required />
+          </div>
+        </div>
+        <div class="field">
+          <label for="pay-notes">Notes (optional)</label>
+          <input type="text" id="pay-notes" maxlength="200" placeholder="e.g. Venmo, Zelle, Cash" />
+        </div>
+        <p id="pay-error" class="form-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" id="btn-delete-payment" class="btn btn-danger-outline hidden">Delete</button>
+          <div class="spacer"></div>
+          <button type="button" data-close-modal class="btn btn-ghost">Cancel</button>
+          <button type="submit" id="btn-save-payment" class="btn btn-primary">Save Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: Search by Phone Number / Add Person to Group                 -->
+  <!-- ===================================================================== -->
+  <div id="modal-person" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-person-title">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h3 id="modal-person-title">Find / Add Person</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="person-search-phone">Search User by Phone Number or Name</label>
+          <input type="search" id="person-search-phone" maxlength="40" placeholder="Type phone digits, e.g. 555-0102" />
+        </div>
+        <div id="phone-search-results" class="search-results"></div>
+
+        <div id="manual-person-divider" class="divider-text"><span>or add manually</span></div>
+
+        <form id="form-manual-person">
+          <div class="field-row">
+            <div class="field">
+              <label for="manual-person-name">Name</label>
+              <input type="text" id="manual-person-name" maxlength="60" placeholder="e.g. Sam" required />
+            </div>
+            <div class="field">
+              <label for="manual-person-phone">Phone (optional)</label>
+              <input type="tel" id="manual-person-phone" maxlength="22" placeholder="555-0199" />
+            </div>
+          </div>
+          <label id="midtrip-equal-wrap" class="checkbox-label small-check">
+            <input type="checkbox" id="person-include-existing" />
+            <span>Also include in existing group-wide equal expenses</span>
+          </label>
+          <p class="helper-note" style="margin-top:6px;">If they sign up later with this phone number, they automatically link to this group.</p>
+          <p id="person-error" class="form-error hidden" role="alert"></p>
+          <div class="modal-footer">
+            <button type="button" data-close-modal class="btn btn-ghost">Close</button>
+            <button type="submit" id="btn-manual-add-submit" class="btn btn-primary">Add to Group</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: Create Group / Join Group by Code                            -->
+  <!-- ===================================================================== -->
+  <div id="modal-group" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-group-title">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h3 id="modal-group-title">New Group</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+
+      <!-- Create Mode -->
+      <form id="form-create-group" class="modal-body">
+        <div class="field">
+          <label for="new-group-name">Group Name</label>
+          <input type="text" id="new-group-name" maxlength="80" placeholder="e.g. Ski Trip, Roommates, Poker Night" required />
+        </div>
+
+        <div class="field">
+          <label for="group-member-search">Add Friends (Search Phone or Enter Name)</label>
+          <div class="inline-add-row">
+            <input type="text" id="group-member-search" maxlength="60" placeholder="Phone number or name..." />
+            <button type="button" id="btn-stage-manual" class="btn btn-outline btn-sm">Add</button>
+          </div>
+          <div id="group-phone-matches" class="search-results compact"></div>
+          <div id="staged-members" class="staged-pills"></div>
+        </div>
+
+        <p id="group-create-error" class="form-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" data-close-modal class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Create Group</button>
+        </div>
+      </form>
+
+      <!-- Join by Code Mode -->
+      <form id="form-join-group" class="modal-body hidden">
+        <div class="field">
+          <label for="join-code-input">Enter Group Code</label>
+          <input type="text" id="join-code-input" maxlength="16" placeholder="e.g. VEG-4829" style="text-transform: uppercase" required />
+        </div>
+        <p id="group-join-error" class="form-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" data-close-modal class="btn btn-ghost">Cancel</button>
+          <button type="submit" class="btn btn-primary">Join Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: Person Detail & Rename                                       -->
+  <!-- ===================================================================== -->
+  <div id="modal-member-detail" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-member-detail-title">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h3 id="modal-member-detail-title">Person Details</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+      <form id="form-member-detail" class="modal-body">
+        <input type="hidden" id="detail-member-id" />
+        <div id="detail-member-stats" class="member-stats-grid"></div>
+        <div class="field">
+          <label for="detail-member-name">Display Name</label>
+          <input type="text" id="detail-member-name" maxlength="60" required />
+        </div>
+        <p id="detail-member-error" class="form-error hidden" role="alert"></p>
+        <div class="modal-footer">
+          <button type="button" id="btn-detail-remove" class="btn btn-danger-outline hidden">Remove</button>
+          <div class="spacer"></div>
+          <button type="button" data-close-modal class="btn btn-ghost">Close</button>
+          <button type="submit" class="btn btn-primary">Save Name</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: Total Expenditure Donut Chart (By Person / By Category)      -->
+  <!-- ===================================================================== -->
+  <div id="modal-charts" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-charts-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-charts-title">Total Expenditure</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="split-mode-pills centered-pills" role="tablist" aria-label="Chart breakdown">
+          <button type="button" data-chart-mode="person" class="mode-pill active" role="tab" aria-selected="true">By Person</button>
+          <button type="button" data-chart-mode="category" class="mode-pill" role="tab" aria-selected="false">By Category</button>
+        </div>
+        <div id="chart-donut-wrap" class="donut-wrap"></div>
+        <div id="chart-legend-list" class="chart-legend"></div>
+        <div class="modal-footer">
+          <div class="spacer"></div>
+          <button type="button" data-close-modal class="btn btn-primary">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 7: Summary & Export (Printable PDF + Excel CSV + Copy)          -->
+  <!-- ===================================================================== -->
+  <div id="modal-summary" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-summary-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-summary-title">Group Summary &amp; Export</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-note">Download a full itemized breakdown as Excel/CSV, print/save as PDF, or copy text for your group chat.</p>
+        <div class="export-btn-grid">
+          <button type="button" id="btn-export-pdf" class="btn btn-primary">🖨️ Print / Save PDF</button>
+          <button type="button" id="btn-export-csv" class="btn btn-outline">📊 Download Excel (.csv)</button>
+          <button type="button" id="btn-export-copy" class="btn btn-outline">📋 Copy Text</button>
+        </div>
+        <pre id="summary-preview-box" class="summary-preview"></pre>
+        <div class="modal-footer">
+          <div class="spacer"></div>
+          <button type="button" data-close-modal class="btn btn-ghost">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 8: Cloud Sync Settings                                          -->
+  <!-- ===================================================================== -->
+  <div id="modal-cloud" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-cloud-title">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h3 id="modal-cloud-title">Sync &amp; Data Settings</h3>
+        <button type="button" data-close-modal class="icon-btn dark" aria-label="Close">✕</button>
+      </div>
+      <form id="form-cloud" class="modal-body">
+        <div id="cloud-invite-banner" class="settled-banner hidden"></div>
+        <p class="helper-note">
+          Works offline in browser storage out of the box. When hosted on <strong>GitHub Pages</strong>, connect a Supabase URL + Anon Key (or set <code>js/config.js</code>) to sync live across separate phones.
+        </p>
+        <div class="field">
+          <label class="checkbox-label">
+            <input type="checkbox" id="cloud-enabled" />
+            Enable Live Cloud Sync (Supabase)
+          </label>
+        </div>
+        <div class="field">
+          <label for="cloud-url">Supabase Project URL (HTTPS)</label>
+          <input type="url" id="cloud-url" placeholder="https://xxxx.supabase.co" />
+        </div>
+        <div class="field">
+          <label for="cloud-key">Supabase Anon Public Key</label>
+          <input type="text" id="cloud-key" placeholder="eyJhbGciOi..." />
+        </div>
+        <p id="cloud-error" class="form-error hidden" role="alert"></p>
+        <div id="sync-invite-box" class="sync-invite-box hidden">
+          <span class="helper-note">Share this one-tap link so friends connect automatically:</span>
+          <button type="button" id="btn-copy-sync-link" class="btn btn-outline btn-sm">Copy Sync Invite Link</button>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-reset-demo" class="btn btn-danger-outline">Reset Demo Data</button>
+          <div class="spacer"></div>
+          <button type="button" data-close-modal class="btn btn-ghost">Close</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Snackbar -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
